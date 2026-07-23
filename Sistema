@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bússola Digital</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+      text-align: center;
+    }
+
+    .degree-display {
+      font-size: 3rem;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+
+    .cardinal-display {
+      font-size: 1.25rem;
+      color: #38bdf8;
+      font-weight: 600;
+      margin-top: -1.5rem;
+    }
+
+    /* Bússola */
+    .compass-wrapper {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Marcador fixo do topo (indica para onde o celular aponta) */
+    .pointer {
+      position: absolute;
+      top: -12px;
+      width: 0;
+      height: 0;
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-top: 18px solid #ef4444;
+      z-index: 10;
+    }
+
+    /* Disco giratório */
+    .compass-dial {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 4px solid #334155;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      transition: transform 0.15s cubic-bezier(0.1, 0.1, 0.1, 1);
+    }
+
+    /* Pontos cardeais */
+    .label {
+      position: absolute;
+      font-weight: 800;
+      font-size: 1.2rem;
+    }
+
+    .label.n { top: 12px; left: 50%; transform: translateX(-50%); color: #ef4444; }
+    .label.s { bottom: 12px; left: 50%; transform: translateX(-50%); color: #94a3b8; }
+    .label.e { right: 16px; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+    .label.w { left: 16px; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+
+    /* Agulha interna */
+    .needle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 160px;
+      margin-top: -80px;
+      margin-left: -3px;
+    }
+
+    .needle::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      width: 100%;
+      height: 50%;
+      background-color: #ef4444; /* Ponteiro Norte */
+      border-radius: 4px 4px 0 0;
+    }
+
+    .needle::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 50%;
+      background-color: #64748b; /* Ponteiro Sul */
+      border-radius: 0 0 4px 4px;
+    }
+
+    /* Botão de permissão (para iOS) */
+    .btn-permission {
+      background-color: #38bdf8;
+      color: #0f172a;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 9999px;
+      cursor: pointer;
+      display: none;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-permission:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div>
+      <div class="degree-display" id="degrees">0°</div>
+      <div class="cardinal-display" id="cardinal">N</div>
+    </div>
+
+    <div class="compass-wrapper">
+      <div class="pointer"></div>
+      <div class="compass-dial" id="dial">
+        <span class="label n">N</span>
+        <span class="label e">L</span>
+        <span class="label s">S</span>
+        <span class="label w">O</span>
+        <div class="needle"></div>
+      </div>
+    </div>
+
+    <button class="btn-permission" id="permissionBtn">Ativar Bússola</button>
+  </div>
+
+  <script>
+    const dial = document.getElementById('dial');
+    const degreesDisplay = document.getElementById('degrees');
+    const cardinalDisplay = document.getElementById('cardinal');
+    const permissionBtn = document.getElementById('permissionBtn');
+
+    // Converte os graus no ponto cardeal correspondente
+    function getCardinal(heading) {
+      const directions = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+      const index = Math.round(heading / 45) % 8;
+      return directions[index];
+    }
+
+    // Trata a orientação do dispositivo
+    function handleOrientation(event) {
+      let heading = null;
+
+      // iOS usa webkitCompassHeading para o norte magnético real
+      if (event.webkitCompassHeading) {
+        heading = event.webkitCompassHeading;
+      } else if (event.alpha !== null) {
+        // Android / Padrão W3C (360 - alpha ajusta a rotação)
+        heading = 360 - event.alpha;
+      }
+
+      if (heading !== null) {
+        const roundedHeading = Math.round(heading);
+        
+        // Gira o disco na direção oposta para o Norte ficar sempre correto
+        dial.style.transform = `rotate(${-roundedHeading}deg)`;
+        
+        // Atualiza a tela
+        degreesDisplay.textContent = `${roundedHeading}°`;
+        cardinalDisplay.textContent = getCardinal(roundedHeading);
+      }
+    }
+
+    // Ativa os ouvintes de eventos do sensor
+    function startCompass() {
+      if ('DeviceOrientationEvent' in window) {
+        window.addEventListener('deviceorientation', handleOrientation, true);
+      } else {
+        alert('Seu dispositivo ou navegador não suporta o sensor de orientação.');
+      }
+    }
+
+    // Verifica permissão (necessário no iOS 13+)
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      permissionBtn.style.display = 'block';
+      permissionBtn.addEventListener('click', async () => {
+        try {
+          const response = await DeviceOrientationEvent.requestPermission();
+          if (response === 'granted') {
+            permissionBtn.style.display = 'none';
+            startCompass();
+          } else {
+            alert('Permissão para acessar a bússola foi negada.');
+          }
+        } catch (error) {
+          console.error(error);
+        }
+      });
+    } else {
+      // Android e navegadores desktop
+      startCompass();
+    }
+  </script>
+</body>
+</html>
